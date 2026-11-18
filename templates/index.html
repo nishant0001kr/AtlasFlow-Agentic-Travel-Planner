@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AtlasFlow AI creates reviewable, multi-agent travel plans.">
+  <title>AtlasFlow AI</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="AtlasFlow home">
+      <span class="brand-mark">A</span>
+      <span>AtlasFlow <em>AI</em></span>
+    </a>
+    <div class="live-pill"><span></span> Agent graph online</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="kicker">SUPERVISOR · MCP · HUMAN REVIEW</p>
+      <h1>Travel planning with<br><span>decisions you can inspect.</span></h1>
+      <p class="hero-copy">
+        Describe the journey. AtlasFlow selects specialist agents, gathers context,
+        builds a transparent draft, and waits for your approval before finalizing it.
+      </p>
+    </section>
+
+    <section class="workspace">
+      <aside class="process-panel">
+        <p class="panel-label">WORKFLOW</p>
+        <ol class="steps">
+          <li class="active"><b>01</b><span>Understand request<small>Guardrail + supervisor</small></span></li>
+          <li><b>02</b><span>Run specialists<small>Parallel research</small></span></li>
+          <li><b>03</b><span>Build draft<small>Evidence synthesis</small></span></li>
+          <li><b>04</b><span>Human review<small>Approve or revise</small></span></li>
+        </ol>
+        <div class="architecture-note">
+          <strong>Why human review?</strong>
+          <p>Travel prices and conditions change. AtlasFlow exposes assumptions before producing a final plan.</p>
+        </div>
+      </aside>
+
+      <section class="planner-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-label">NEW PLAN</p>
+            <h2>What journey are you considering?</h2>
+          </div>
+          <span class="model-chip">Groq · GPT-OSS</span>
+        </div>
+
+        <textarea id="requestInput" maxlength="4000" placeholder="Example: Plan six days from Bengaluru to Kyoto for two people under ₹2,00,000. We enjoy design, vegetarian food, and quiet walks."></textarea>
+        <div class="composer-footer">
+          <span id="charCount">0 / 4000</span>
+          <button id="planButton" type="button">Build reviewable plan <span>→</span></button>
+        </div>
+
+        <div class="examples">
+          <span>Try:</span>
+          <button type="button" data-prompt="Plan a four-day solo trip from Mumbai to Singapore under ₹90,000, focused on food and architecture.">Singapore · 4 days</button>
+          <button type="button" data-prompt="Plan a seven-day trip from Delhi to Japan for two people under ₹2,50,000, with technology, food, and calm neighborhoods.">Japan · 7 days</button>
+        </div>
+      </section>
+    </section>
+
+    <section id="runPanel" class="run-panel hidden" aria-live="polite">
+      <div class="run-header">
+        <div>
+          <p id="runStatus" class="panel-label">AGENT RUN</p>
+          <h2 id="resultTitle">Draft itinerary</h2>
+        </div>
+        <div id="specialistChips" class="chips"></div>
+      </div>
+
+      <div id="profileGrid" class="profile-grid"></div>
+      <pre id="resultText" class="result-text"></pre>
+
+      <div id="reviewBox" class="review-box hidden">
+        <div>
+          <p class="panel-label">HUMAN CHECKPOINT</p>
+          <h3>Approve the draft or request a change</h3>
+        </div>
+        <textarea id="feedbackInput" placeholder="Optional feedback, e.g. reduce hotel cost and add a free afternoon."></textarea>
+        <div class="review-actions">
+          <button id="reviseButton" class="secondary" type="button">Revise with feedback</button>
+          <button id="approveButton" type="button">Approve final plan</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="errorPanel" class="error-panel hidden" role="alert"></section>
+  </main>
+
+  <footer>
+    <span>Designed and built by <a href="https://github.com/nishant0001kr">Nishant Kumar</a></span>
+    <span>FastAPI · LangGraph · MCP · Groq</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
