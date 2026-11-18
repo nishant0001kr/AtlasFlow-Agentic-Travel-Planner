@@ -46,7 +46,12 @@ function renderRun(data) {
   runPanel.classList.remove("hidden");
   runStatus.textContent = data.requires_review ? "DRAFT READY" : "RUN COMPLETE";
   resultTitle.textContent = data.requires_review ? "Review the proposed journey" : "Final travel plan";
-  resultText.textContent = data.answer || "No response was generated.";
+  const answer = data.answer || "No response was generated.";
+  if (window.marked && window.DOMPurify) {
+    resultText.innerHTML = DOMPurify.sanitize(marked.parse(answer));
+  } else {
+    resultText.textContent = answer;
+  }
 
   specialistChips.replaceChildren();
   (data.specialists || []).forEach((name) => {

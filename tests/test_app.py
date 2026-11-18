@@ -17,6 +17,8 @@ class AtlasFlowSmokeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("AtlasFlow", response.text)
         self.assertIn("Nishant Kumar", response.text)
+        self.assertIn("marked.min.js", response.text)
+        self.assertIn("purify.min.js", response.text)
 
     def test_health_reports_booleans_without_secret_values(self):
         response = self.client.get("/health")

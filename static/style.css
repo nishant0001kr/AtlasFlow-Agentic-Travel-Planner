@@ -77,7 +77,21 @@ button:disabled { cursor: wait; opacity: 0.58; transform: none; }
 .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 26px 0; }
 .profile-grid div { padding: 13px; border: 1px solid var(--line); border-radius: 13px; }
 .profile-grid small { display: block; margin-bottom: 5px; color: var(--muted); text-transform: uppercase; }
-.result-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 24px; color: #dbe0e9; background: #0c0f17; border-radius: 17px; font: 0.92rem/1.72 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.result-text { overflow-wrap: anywhere; margin: 0; padding: clamp(20px, 4vw, 34px); color: #dbe0e9; background: #0c0f17; border-radius: 17px; font-size: 0.94rem; line-height: 1.75; }
+.result-text > :first-child { margin-top: 0; }
+.result-text > :last-child { margin-bottom: 0; }
+.result-text h1 { margin: 0 0 24px; color: #ffffff; font-size: clamp(1.75rem, 4vw, 2.45rem); line-height: 1.12; letter-spacing: -0.045em; }
+.result-text h2 { margin: 34px 0 13px; padding-bottom: 9px; color: var(--lime); font-size: 1.2rem; border-bottom: 1px solid var(--line); }
+.result-text h3 { margin: 24px 0 9px; color: #ded6ff; font-size: 1rem; }
+.result-text p { margin: 10px 0; }
+.result-text ul, .result-text ol { padding-left: 22px; }
+.result-text li { margin: 6px 0; }
+.result-text strong { color: #ffffff; }
+.result-text table { width: 100%; margin: 18px 0; border-collapse: collapse; font-size: 0.86rem; }
+.result-text th, .result-text td { padding: 11px 12px; text-align: left; vertical-align: top; border: 1px solid var(--line); }
+.result-text th { color: #11150b; background: var(--lime); }
+.result-text tr:nth-child(even) td { background: rgba(255, 255, 255, 0.025); }
+.result-text blockquote { margin: 16px 0; padding: 5px 16px; color: #bbc2d0; border-left: 3px solid var(--violet); background: rgba(168, 139, 255, 0.05); }
 .review-box { display: grid; gap: 16px; margin-top: 24px; padding: 22px; border: 1px solid rgba(255, 157, 101, 0.3); border-radius: 17px; background: rgba(255, 157, 101, 0.055); }
 .review-box h3 { margin: 7px 0 0; }
 #feedbackInput { min-height: 100px; padding: 15px; }

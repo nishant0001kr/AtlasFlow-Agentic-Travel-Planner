@@ -61,7 +61,7 @@ def research_node(state: PlanState) -> dict[str, Any]:
 
 def planner_node(state: PlanState) -> dict[str, Any]:
     prompt = f"""
-Create a practical draft itinerary from the supplied state.
+Create a polished, practical draft travel plan from the supplied state.
 
 User request:
 {state['request']}
@@ -72,12 +72,49 @@ Trip profile:
 Specialist research:
 {json.dumps(_bounded_research(state.get('research', {})), indent=2)}
 
-Use clear sections for assumptions, route, accommodation strategy, weather,
-day-by-day activities, budget, and booking checklist. Clearly distinguish live
-data from estimates. This is a draft that will be reviewed by a human.
+Return only user-facing Markdown. Do not include internal reasoning, JSON, agent
+instructions, or implementation details. Use exactly this structure:
+
+# Trip Summary
+A concise overview including origin, destination, travelers, duration, budget,
+travel style, and important assumptions.
+
+## Flight Information
+Likely airports, sensible route options, approximate journey duration, baggage
+or connection considerations, estimated airfare range, and booking advice. Label
+anything that is not live data.
+
+## Hotel Suggestions
+Recommend useful neighborhoods and accommodation types for the stated budget.
+Explain why each area fits. Do not invent hotel availability or exact prices.
+
+## Weather and Packing
+Summarize available live weather evidence and give practical packing advice. If
+weather data is missing, state that clearly.
+
+## Day-by-Day Itinerary
+Create a separate `### Day N — Theme` subsection for every day. Include morning,
+afternoon, evening, meal ideas, travel time awareness, and a backup option where
+useful. Keep arrival and departure days realistic.
+
+## Estimated Budget
+Use a Markdown table with columns `Category`, `Estimate`, and `Notes`. Include
+transport, accommodation, food, local travel, activities, and contingency. End
+with an estimated total and a clear feasibility assessment.
+
+## Travel Checklist
+Use the retrieved knowledge context for booking, document, safety, and verification
+checks. Mention source filenames when knowledge RAG evidence is used.
+
+## Final Recommendations
+List the most important actions to take before booking and clearly remind the user
+to verify live fares, schedules, entry requirements, and weather warnings.
+
+Clearly distinguish live information from estimates throughout. This is a draft
+that will be reviewed by a human.
 """
     draft = complete(
-        "You are AtlasFlow's itinerary synthesizer. Be practical and transparent.",
+        "You are AtlasFlow's professional travel-plan writer. Produce only the requested polished Markdown plan, with no internal reasoning.",
         prompt,
     )
     return {
@@ -111,7 +148,7 @@ def finalizer_node(state: PlanState) -> dict[str, Any]:
         )
     )
     final = complete(
-        "You are AtlasFlow's final travel-plan editor.",
+        "You are AtlasFlow's final travel-plan editor. Return only polished user-facing Markdown and never expose internal reasoning.",
         f"""
 {instruction}
 
@@ -120,8 +157,20 @@ Trip profile: {json.dumps(state.get('profile', {}))}
 Draft plan:
 {state.get('draft', '')}
 
-Return a polished plan with assumptions, day-by-day schedule, estimated budget,
-weather preparation, booking checklist, and a reminder to verify live prices.
+Return the complete revised plan, not a summary of edits. Preserve exactly these
+top-level sections from the draft:
+
+# Trip Summary
+## Flight Information
+## Hotel Suggestions
+## Weather and Packing
+## Day-by-Day Itinerary
+## Estimated Budget
+## Travel Checklist
+## Final Recommendations
+
+The budget must remain a Markdown table, every itinerary day must remain its own
+subsection, and all live-versus-estimated limitations must remain visible.
 """,
     )
     return {
