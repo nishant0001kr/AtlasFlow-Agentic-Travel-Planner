@@ -29,7 +29,20 @@ class AnthropicTests(TestCase):
         self.assertEqual(call.kwargs["headers"]["x-api-key"], "visitor-key")
         self.assertEqual(call.kwargs["json"]["messages"], [{"role": "user", "content": "Kyoto"}])
         self.assertIn("Classify", call.kwargs["json"]["system"])
+        self.assertEqual(call.kwargs["json"]["max_tokens"], 1024)
         self.assertNotIn("temperature", call.kwargs["json"])
+
+    @patch("atlasflow.llm.requests.Session.post")
+    def test_empty_anthropic_text_reports_safe_metadata(self, post):
+        post.return_value = Mock(status_code=200, **{
+            "json.return_value": {"content": [{"type": "thinking", "thinking": "private"}],
+                                  "stop_reason": "max_tokens"}
+        })
+        gateway = Gateway(replace(defaults(), provider="anthropic", anthropic_api_key="visitor-key"))
+        with self.assertRaisesRegex(RuntimeError, "stop_reason=max_tokens, blocks=thinking") as raised:
+            gateway._send([{"role": "user", "content": "Check"}], json_mode=True)
+        self.assertNotIn("private", str(raised.exception))
+        self.assertNotIn("visitor-key", str(raised.exception))
 
     @patch("atlasflow.llm.requests.Session.post")
     def test_stream_deltas_and_usage(self, post):

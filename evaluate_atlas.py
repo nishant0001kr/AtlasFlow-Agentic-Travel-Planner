@@ -97,7 +97,7 @@ def cloud_judge(messages, model, provider="groq"):
     if provider not in ("groq", "anthropic"):
         raise ValueError("Judge provider must be groq or anthropic")
     gateway = Gateway(replace(settings, provider=provider, **{provider + "_model": model}))
-    return gateway._send(messages, True).content
+    return gateway._send(messages, True, max_tokens=4096 if provider == "anthropic" else None).content
 
 
 def calibrate():

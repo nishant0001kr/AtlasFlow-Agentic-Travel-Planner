@@ -49,6 +49,7 @@ class EvaluationTests(TestCase):
         settings = gateway.call_args.args[0]
         self.assertEqual(settings.provider, "anthropic")
         self.assertEqual(settings.anthropic_model, "custom-model")
+        self.assertEqual(gateway.return_value._send.call_args.kwargs["max_tokens"], 4096)
 
     @patch("atlasflow.telemetry.Client")
     def test_real_graph_trace_tree(self, client):

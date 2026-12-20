@@ -362,6 +362,10 @@ needs no model key; it scores 24 retrieval questions locally. `--upload` needs
 synthetic travel drafts and scores relevance, practicality and evidence support.
 It consumes the selected model provider's quota. To use Anthropic, set
 `ANTHROPIC_API_KEY` only in your local `.env`; do not commit or share it.
+The script supplies its own judge rubric in `evaluate_atlas.py` and uploads
+numeric scores through code evaluators. LangSmith's dashboard may offer an
+"evaluator prompt" form for creating a separate dashboard evaluator; that form
+is not needed for this command.
 
     python evaluate_atlas.py --out logs/baseline.json
     python evaluate_atlas.py --upload

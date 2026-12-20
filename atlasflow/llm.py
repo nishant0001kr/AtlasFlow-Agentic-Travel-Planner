@@ -135,9 +135,9 @@ class Gateway:
                 raise LocalUnavailable("Local inference failed") from exc
         return self._send(messages, json_mode)
 
-    def _send(self, messages, json_mode):
+    def _send(self, messages, json_mode, max_tokens=None):
         if self.provider == "anthropic":
-            return self._send_anthropic(messages, json_mode)
+            return self._send_anthropic(messages, json_mode, max_tokens=max_tokens)
         local = self.provider == "ollama"
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
         body = {"model": self.model, "messages": messages, "temperature": 0, "stream": False}
@@ -205,13 +205,13 @@ class Gateway:
         except (ValueError, IndexError, KeyError, TypeError):
             raise RuntimeError("Invalid chat response") from None
 
-    def _send_anthropic(self, messages, json_mode):
+    def _send_anthropic(self, messages, json_mode, max_tokens=None):
         system = "\n".join(str(item["content"]) for item in messages if item["role"] == "system")
         if json_mode:
             system += "\nReturn only one valid JSON object with no surrounding text."
         turns = [{"role": item["role"], "content": item["content"]}
                  for item in messages if item["role"] in ("user", "assistant")]
-        body = {"model": self.model, "max_tokens": 1024 if json_mode else 4096,
+        body = {"model": self.model, "max_tokens": max_tokens or (1024 if json_mode else 4096),
                 "messages": turns, "stream": bool(sink.get() and stage.get() in {"planner", "finalizer"} and not json_mode)}
         if system:
             body["system"] = system
@@ -242,7 +242,12 @@ class Gateway:
             content = "".join(block.get("text", "") for block in data["content"]
                               if block.get("type") == "text")
             if not content.strip():
-                raise ValueError
+                stop_reason = str(data.get("stop_reason", "unknown"))[:64]
+                block_types = ",".join(str(block.get("type", "unknown"))[:32]
+                                       for block in data.get("content", []) if isinstance(block, dict))[:128]
+                raise RuntimeError(
+                    f"Anthropic returned no text (stop_reason={stop_reason}, blocks={block_types or 'none'})"
+                )
             usage = data.get("usage") or {}
             return Reply(content.strip(), {key: usage[key] for key in ("input_tokens", "output_tokens")
                                            if isinstance(usage.get(key), int)})
