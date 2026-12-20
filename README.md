@@ -2,6 +2,8 @@
 
 **An independently structured agentic travel planner by [Nishant Kumar](https://github.com/nishant0001kr)**
 
+**[Try the public demo](https://atlasflow-agentic-travel-planner.onrender.com/)** · [Source code](https://github.com/nishant0001kr/AtlasFlow-Agentic-Travel-Planner)
+
 AtlasFlow turns a natural-language trip request into a reviewable travel plan. A
 LangGraph supervisor validates the request and selects specialist agents. The
 specialists run concurrently, retrieve live weather through MCP, optionally search
@@ -9,24 +11,42 @@ the web through Tavily MCP, retrieve local travel guidance through RAG, and comb
 their evidence into a draft. The graph pauses for human approval before producing
 the final itinerary.
 
+## Features
+
+- LangGraph supervisor, parallel specialists, human review and revision.
+- Streaming responses and a Planning activity timeline with agent, model and MCP timings.
+- Groq, OpenAI, OpenRouter and Anthropic cloud models, with a user-selected model ID.
+- Local Ollama support and Groq/Anthropic fallback to Ollama on a local machine.
+- Keyless Open-Meteo current weather and five-day forecast through MCP on cloud runs.
+- Optional Tavily MCP search for flight, train and stay research. Search snippets
+  are not verified fares, schedules, availability or bookings.
+- Local BM25 RAG with source labels; a 24-question retrieval regression set.
+- Optional LangSmith trace export, Prometheus metrics and Grafana dashboard template.
+- Docker deployment, health endpoint and responsive UI.
+
+The public Render service offers a keyless Demo with saved city guides. For
+AI-generated plans, choose a cloud provider and enter your own key in the UI.
+Render Free may take about a minute to wake after inactivity. Ollama requires a
+separate local model service and is not available on the public Render instance.
+
 ## Try AtlasFlow without credentials
 
 With a fresh checkout, leave ATLASFLOW_HOST_MODELS unset or set it to 0.
 Choose Demo, click a sample city, plan the trip, inspect the activity log,
 add a planning note and approve. This uses real local retrieval and LangGraph
 checkpoints with curated guides for Kyoto, Singapore, Manali and Lucknow.
-It makes no model calls. For generated trips select Groq or OpenAI and supply
-your own key, or choose Ollama on a server with the configured model installed.
+It makes no model calls and does not fetch live weather. For generated trips
+select a cloud provider and supply your own key, or use Ollama locally.
 
-Choose Groq or OpenAI for the LLM key. Expand Search and tracing for
+Choose a cloud provider for the LLM key. Expand Search and tracing for
 Tavily and LangSmith. Each supplied key takes precedence for this request.
 Blank fields inherit private server defaults only when ATLASFLOW_HOST_MODELS=1.
-With no matching key use Demo or Ollama. Tavily is optional for cloud stay
-research. A visitor LangSmith key enables summary export to the AWS endpoint for atlasflow/local.
+With no matching key use Demo, or Ollama locally. Tavily is optional for cloud stay
+research. A visitor LangSmith key enables trace export to the AWS endpoint for atlasflow/local.
 Offline runs skip export. Clear all keys resets the fields. Switching provider
 clears the LLM field only. Disable capture of Authorization, X-Tavily-Key and
 X-LangSmith-Key in hosting infrastructure. No keys are written to browser storage.
-Groq failures can fall back to server-side Ollama without forwarding the key.
+Groq and Anthropic failures can fall back to a locally running Ollama without forwarding the key.
 Keep the same provider for revisions. Only enter a key on a trusted host.
 
 For public use serve over HTTPS, disable header/body capture at proxies and
@@ -52,12 +72,12 @@ allow 180 seconds. Selected transient errors trigger one retry.
 
 ### Optional LangSmith export
 
-Local diagnostics work without an account. For hosted summaries set
+Local diagnostics work without an account. For hosted traces set
 ATLASFLOW_LANGSMITH=1 and LANGSMITH_API_KEY in the ignored .env file and restart.
-Keep global LANGSMITH_TRACING disabled. The AtlasFlow project receives one summary
-per operation with timings, event names, status, token counts and a random ID.
-The exporter excludes trip text, tool payloads and generated plans. This is a
-summary trace with the measured operation start and end times.
+Keep global LANGSMITH_TRACING disabled. The AtlasFlow project receives a trace
+tree of graph, specialist, model and tool events with timings, status and
+reported token counts. The exporter excludes trip text, tool payloads,
+generated plans and credentials. Offline runs skip export.
 
 ### Reproduce locally
 
@@ -145,7 +165,7 @@ travelers to official sources for requirements that can change.
 - Python 3.12
 - FastAPI and Uvicorn
 - LangGraph and LangChain
-- OpenAI-compatible chat gateway for Groq, OpenAI and Ollama
+- Model gateway for Groq, OpenAI, OpenRouter, Anthropic and local Ollama
 - Model Context Protocol and `langchain-mcp-adapters`
 - Open-Meteo weather and geocoding APIs
 - Dependency-free BM25 RAG implementation
@@ -257,7 +277,7 @@ atlasflow/
 ├── agents.py             # Supervisor and concurrent specialist implementations
 ├── api.py                # FastAPI routes and health contract
 ├── config.py             # Typed environment configuration
-├── llm.py                # Three-provider chat gateway
+├── llm.py                # Cloud and local model gateway
 ├── models.py             # Request, routing, and graph state schemas
 ├── rag.py                # Chunking, BM25 indexing, retrieval, source rendering
 ├── workflow.py           # LangGraph topology, interrupt, and resume logic
@@ -325,26 +345,33 @@ Keep the scrape endpoint internal on public deployments. Counters reset on resta
 
 ## LangSmith experiments and regression checks
 
-Use the current app at http://127.0.0.1:8000. Select Groq and enter the three
-keys in the masked fields. Ask for hotel research in Kyoto. Verify the activity
-log for Groq HTTP 200, successful MCP search and LangSmith submission. Verify
-the trace in AtlasFlow. A local fallback is not a successful cloud test.
-App traces include nested graph, specialist, LLM and tool spans. Trace metadata
-excludes requests, generated text and credentials. The separate evaluation
-command uploads synthetic questions, references, model outputs and scores.
+Select Groq or Anthropic in the app and enter that provider's key in the masked
+field. Tavily and LangSmith keys are optional. A successful weather tool event
+appears as `MCP / weather`; Tavily search appears as `MCP / search`. LangSmith
+export appears in Planning activity when enabled. A local Ollama fallback is
+not a successful cloud test. Traces exclude requests, generated text and keys.
+The separate evaluation command uses synthetic questions and references.
 
 For private backend testing set GROQ_API_KEY, TAVILY_API_KEY, LANGSMITH_API_KEY,
 ATLASFLOW_HOST_MODELS=1 and ATLASFLOW_LANGSMITH=1 in the ignored .env. Restart
 FastAPI and repeat with blank UI fields. Never enable host keys on a public demo.
 
-Run from the repo with the virtual environment activated:
+Run from the repo with the virtual environment activated. The first command
+needs no model key; it scores 24 retrieval questions locally. `--upload` needs
+`LANGSMITH_API_KEY` in the ignored local `.env`. A judged run generates four
+synthetic travel drafts and scores relevance, practicality and evidence support.
+It consumes the selected model provider's quota. To use Anthropic, set
+`ANTHROPIC_API_KEY` only in your local `.env`; do not commit or share it.
 
     python evaluate_atlas.py --out logs/baseline.json
     python evaluate_atlas.py --upload
     python evaluate_atlas.py --judge --upload --out logs/quality-baseline.json
     python evaluate_atlas.py --judge --upload --baseline logs/quality-baseline.json --out logs/candidate.json
+    python evaluate_atlas.py --judge --provider anthropic --judge-provider anthropic --out logs/anthropic-quality.json
+    python evaluate_atlas.py --judge --provider anthropic --judge-provider anthropic --upload --out logs/anthropic-upload.json
 
-Use --model and --judge-model for Groq model IDs. Keep the judge and cases
+Use `--model` and `--judge-model` to select model IDs for those providers. Keep
+the judge and cases
 fixed for comparisons. The optional --calibrate-local command runs two simple
 control examples on Ollama. It is not an answer-quality benchmark.
 The first dataset has 24 source labels. The second has four synthetic travel

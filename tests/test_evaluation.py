@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from atlasflow.workflow import create_plan
 from atlasflow.config import override, defaults
 from dataclasses import replace
-from evaluate_atlas import compare, judge
+from evaluate_atlas import compare, judge, cloud_judge
 
 
 class EvaluationTests(TestCase):
@@ -40,6 +40,15 @@ class EvaluationTests(TestCase):
         self.assertEqual(scores["faithfulness"], .6)
         self.assertEqual(scores["unsupported_rate"], .2)
         self.assertEqual(scores["contradiction_rate"], .2)
+
+    @patch("evaluate_atlas.Gateway")
+    def test_anthropic_judge_route(self, gateway):
+        gateway.return_value._send.return_value = SimpleNamespace(content='{"ok":true}')
+        result = cloud_judge([{"role": "user", "content": "check"}], "custom-model", "anthropic")
+        self.assertEqual(result, '{"ok":true}')
+        settings = gateway.call_args.args[0]
+        self.assertEqual(settings.provider, "anthropic")
+        self.assertEqual(settings.anthropic_model, "custom-model")
 
     @patch("atlasflow.telemetry.Client")
     def test_real_graph_trace_tree(self, client):
