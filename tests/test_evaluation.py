@@ -1,0 +1,58 @@
+import json
+from unittest import TestCase
+from unittest.mock import patch
+from types import SimpleNamespace
+from atlasflow.workflow import create_plan
+from atlasflow.config import override, defaults
+from dataclasses import replace
+from evaluate_atlas import compare, judge
+
+
+class EvaluationTests(TestCase):
+    @patch("atlasflow.telemetry._publish")
+    def test_offline_never_exports(self, publish):
+        from atlasflow.telemetry import observe, use_local
+        @observe
+        def local_run():
+            use_local()
+            return {"status": "complete"}
+
+        t = override.set(replace(defaults(), langsmith_api_key="dummy"))
+        try:
+            with self.assertLogs("atlasflow.activity") as logs:
+                local_run()
+            self.assertIn("offline mode", repr(logs.output))
+            publish.assert_not_called()
+        finally:
+            override.reset(t)
+
+    def test_regression_direction(self):
+        old = dict(unsupported_rate=.10, faithfulness=.8, relevance=.9)
+        candidate = dict(unsupported_rate=.2, faithfulness=.74, relevance=.91)
+        self.assertEqual(set(compare(candidate, old, .02)), {"unsupported_rate","faithfulness"})
+        self.assertFalse(compare(old, candidate, .02))
+
+    @patch("evaluate_atlas.Gateway")
+    def test_judge_claim_denominator(self, gateway):
+        gateway.return_value._send.return_value = SimpleNamespace(content=json.dumps(dict(
+            supported=3, unsupported=1, contradicted=1, relevance=4, practicality=2, explanation="sample")))
+        scores, _ = judge("question", "draft", {}, "mock")
+        self.assertEqual(scores["faithfulness"], .6)
+        self.assertEqual(scores["unsupported_rate"], .2)
+        self.assertEqual(scores["contradiction_rate"], .2)
+
+    @patch("atlasflow.telemetry.Client")
+    def test_real_graph_trace_tree(self, client):
+        t = override.set(replace(defaults(), provider="demo", langsmith_api_key="dummy"))
+        try:
+            result = create_plan("Kyoto private test input")
+        finally:
+            override.reset(t)
+        calls = client.return_value.create_run.call_args_list
+        rows = {call.kwargs["name"]:call.kwargs for call in calls}
+        self.assertEqual(rows["knowledge"]["parent_run_id"],rows["research"]["id"])
+        self.assertEqual(rows["research"]["parent_run_id"],rows["create_plan"]["id"])
+        self.assertEqual(rows["knowledge"]["trace_id"],rows["create_plan"]["id"])
+        self.assertEqual(len(calls),1+len(result["trace"]["events"]))
+        self.assertNotIn("private test input", repr(calls))
+        self.assertNotIn("dummy", repr(calls))

@@ -3,7 +3,7 @@ from typing import Literal, TypedDict
 from pydantic import BaseModel, Field
 
 
-SpecialistName = Literal["flight", "stay", "weather", "budget", "knowledge"]
+SpecialistName = Literal["flight", "train", "stay", "weather", "budget", "knowledge"]
 
 
 class TripProfile(BaseModel):
@@ -33,7 +33,6 @@ class PlanState(TypedDict, total=False):
     approved: bool
     feedback: str
     final: str
-    llm_calls: int
 
 
 class CreatePlanRequest(BaseModel):

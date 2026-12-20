@@ -8,65 +8,63 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="ambient ambient-one"></div>
-  <div class="ambient ambient-two"></div>
-
   <header class="topbar">
-    <a class="brand" href="/" aria-label="AtlasFlow home">
-      <span class="brand-mark">A</span>
-      <span>AtlasFlow <em>AI</em></span>
-    </a>
-    <div class="live-pill"><span></span> Agent graph online</div>
+    <a class="brand" href="/" aria-label="AtlasFlow home"><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="11" fill="#126459"/><path d="M6 25L16 8L21 17L24 13L31 25H24L16 18L12 25Z" fill="white"/></svg>AtlasFlow</a>
+    <button id="guide" class="quiet" aria-haspopup="dialog">How it works</button>
   </header>
-
+  <dialog id="help"><form method="dialog"><button class="quiet" aria-label="Close">✕</button></form>
+    <h2>How it works</h2><ol><li>Describe your route, dates, preferences and budget.</li><li>Follow the live log as specialists research your trip. Expand Planning activity to check unavailable sources.</li><li>Review the itinerary, request changes or approve the draft. No bookings are made.</li></ol>
+    <small>Demo uses four built-in city guides. Choose Groq, OpenAI, OpenRouter or Anthropic for generated plans, or Ollama if installed on the server.</small></dialog>
   <main>
     <section class="hero">
-      <p class="kicker">SUPERVISOR · MCP · HUMAN REVIEW</p>
-      <h1>Travel planning with<br><span>decisions you can inspect.</span></h1>
-      <p class="hero-copy">
-        Describe the journey. AtlasFlow selects specialist agents, gathers context,
-        builds a transparent draft, and waits for your approval before finalizing it.
-      </p>
+      <p class="panel-label">TRIP PLANNER</p>
+      <h1>Where to next?</h1>
+      <p>Turn your travel ideas into a day-by-day itinerary.</p>
     </section>
-
     <section class="workspace">
-      <aside class="process-panel">
-        <p class="panel-label">WORKFLOW</p>
-        <ol class="steps">
-          <li class="active"><b>01</b><span>Understand request<small>Guardrail + supervisor</small></span></li>
-          <li><b>02</b><span>Run specialists<small>Parallel research</small></span></li>
-          <li><b>03</b><span>Build draft<small>Evidence synthesis</small></span></li>
-          <li><b>04</b><span>Human review<small>Approve or revise</small></span></li>
-        </ol>
-        <div class="architecture-note">
-          <strong>Why human review?</strong>
-          <p>Travel prices and conditions change. AtlasFlow exposes assumptions before producing a final plan.</p>
+      <div class="composer">
+        <label for="requestInput">Describe your trip</label>
+        <textarea id="requestInput" maxlength="4000" placeholder="A week in Kyoto for two, flying from Bengaluru. We love quiet walks, local food and gardens. Our budget is ₹2,00,000."></textarea>
+        <div class="models">
+          <label>Provider<select id="provider">
+            {% for provider in choices %}<option value="{{ provider }}">{{ {'demo':'Demo · No key','auto':'Server default','groq':'Groq','openai':'OpenAI','openrouter':'OpenRouter','anthropic':'Anthropic','ollama':'Ollama'}[provider] }}</option>{% endfor %}
+          </select></label>
+          <label>Model<select id="model">
+            {% for provider, models in choices.items() %}{% for model in models %}<option data-provider="{{ provider }}">{{ model }}</option>{% endfor %}{% endfor %}
+          </select></label>
+          <label id="customModelBox" class="hidden">Custom model name<input id="customModel" type="text" maxlength="128" autocomplete="off" spellcheck="false" placeholder="Optional provider model ID"></label>
+          <label id="secretBox" class="hidden">LLM API key<input type="password" autocomplete="off" spellcheck="false" id="visitorKey" maxlength="512" placeholder="Optional override"></label>
         </div>
-      </aside>
-
-      <section class="planner-panel">
-        <div class="panel-heading">
-          <div>
-            <p class="panel-label">NEW PLAN</p>
-            <h2>What journey are you considering?</h2>
+        <small id="modeHelp"></small>
+        <details class="integrations">
+          <summary>What each specialist uses <small>Keys optional</small></summary>
+          <ul>
+            <li>Flight and train: Tavily web search when its key is supplied, plus LLM guidance. Search results are not live booking availability.</li>
+            <li>Budget: the selected LLM makes labelled estimates; no live fare feed.</li>
+            <li>Stay: Tavily live web search when its key is supplied; otherwise non-live guidance.</li>
+            <li>Weather: Open-Meteo through MCP; no key required.</li>
+            <li>Travel knowledge: local RAG documents; no key required.</li>
+            <li>Tracing: LangSmith only when its key is supplied and the run stays online.</li>
+          </ul>
+        </details>
+        <details class="integrations">
+          <summary>Search and tracing <small>Optional</small></summary>
+          <div class="models">
+            <label>Tavily API key<input id="tavilyKey" type="password" maxlength="512" autocomplete="off" spellcheck="false" placeholder="Optional web search"></label>
+            <label>LangSmith API key<input id="smithKey" type="password" maxlength="512" autocomplete="off" spellcheck="false" placeholder="Optional trace export"></label>
           </div>
-          <span class="model-chip">Groq · GPT-OSS</span>
-        </div>
-
-        <textarea id="requestInput" maxlength="4000" placeholder="Example: Plan six days from Bengaluru to Kyoto for two people under ₹2,00,000. We enjoy design, vegetarian food, and quiet walks."></textarea>
-        <div class="composer-footer">
-          <span id="charCount">0 / 4000</span>
-          <button id="planButton" type="button">Build reviewable plan <span>→</span></button>
-        </div>
-
-        <div class="examples">
-          <span>Try:</span>
-          <button type="button" data-prompt="Plan a four-day solo trip from Mumbai to Singapore under ₹90,000, focused on food and architecture.">Singapore · 4 days</button>
-          <button type="button" data-prompt="Plan a seven-day trip from Delhi to Japan for two people under ₹2,50,000, with technology, food, and calm neighborhoods.">Japan · 7 days</button>
-        </div>
-      </section>
+          <small>Keys apply in this tab and override enabled server defaults. Tavily receives flight, train and accommodation searches when those specialists run. LangSmith receives timing and usage summaries through the AWS endpoint. Ollama and offline fallback skip both services.</small>
+          <button type="button" class="quiet" id="clearKeys">Clear all keys</button>
+        </details>
+        <div class="composer-footer"><small id="charCount">0 / 4000</small><button id="planButton">Plan my trip</button></div>
+      </div>
+      <h2>Try a sample trip</h2>
+      <div class="examples">
+        <button data-prompt="Plan four days in Singapore from Mumbai for one person under ₹90,000. Focus on street food and architecture."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M5 21V9h4v12m1-12v12m4-12v12m1 0V9h4v12M2 5h20l-3 4H5z"/></svg><span>Singapore<small>4 days · Solo</small></span></button>
+        <button data-prompt="Plan seven days in Kyoto from Delhi for two under ₹2,50,000. Include gardens, temples and local food."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q9 3 18 0M5 11h14M8 7L6 21m10-14 2 14M12 7v4"/></svg><span>Kyoto<small>7 days · Couple</small></span></button>
+        <button data-prompt="Plan five days in Manali from Delhi for four friends under ₹80,000, with scenic hikes and cafes."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20L10 5l5 9 3-5 5 11ZM7 11l3 2 3-2"/></svg><span>Manali<small>5 days · Friends</small></span></button>
+      </div>
     </section>
-
     <section id="runPanel" class="run-panel hidden" aria-live="polite">
       <div class="run-header">
         <div>
@@ -77,14 +75,18 @@
       </div>
 
       <div id="profileGrid" class="profile-grid"></div>
+      <details class="trace">
+        <summary id="traceSummary">Planning activity</summary>
+        <div id="traceRows"></div>
+      </details>
       <article id="resultText" class="result-text"></article>
 
       <div id="reviewBox" class="review-box hidden">
         <div>
-          <p class="panel-label">HUMAN CHECKPOINT</p>
+          <p class="panel-label">YOUR REVIEW</p>
           <h3>Approve the draft or request a change</h3>
         </div>
-        <textarea id="feedbackInput" placeholder="Optional feedback, e.g. reduce hotel cost and add a free afternoon."></textarea>
+        <textarea aria-label="Requested changes" id="feedbackInput" placeholder="Describe a change, e.g. reduce hotel cost and add a free afternoon."></textarea>
         <div class="review-actions">
           <button id="reviseButton" class="secondary" type="button">Revise with feedback</button>
           <button id="approveButton" type="button">Approve final plan</button>
@@ -92,16 +94,20 @@
       </div>
     </section>
 
+    <details class="trace hidden" id="liveActivity" open>
+      <summary id="liveTitle">Live activity</summary>
+      <pre id="liveLines" tabindex="0"></pre>
+    </details>
     <section id="errorPanel" class="error-panel hidden" role="alert"></section>
   </main>
 
   <footer>
     <span>Designed and built by <a href="https://github.com/nishant0001kr">Nishant Kumar</a></span>
-    <span>FastAPI · LangGraph · MCP · Groq</span>
+    <span>FastAPI · LangGraph · MCP</span>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+  <script src="/static/vendor/marked.min.js"></script>
+  <script src="/static/vendor/purify.min.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

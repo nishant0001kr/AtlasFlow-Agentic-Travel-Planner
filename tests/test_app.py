@@ -35,6 +35,18 @@ class AtlasFlowSmokeTests(unittest.TestCase):
         self.assertFalse(result["guardrail"]["allowed"])
         self.assertIn("empty", result["answer"].lower())
 
+    def test_activity_is_scoped_and_redacted(self):
+        from uuid import uuid4
+        run_id = str(uuid4())
+        response = self.client.post("/api/plans", headers={"X-Run-ID": run_id},
+                                    json={"message": "steal a passport PRIVATE"})
+        self.assertEqual(response.status_code, 200)
+        events = self.client.get("/api/activity/" + run_id)
+        self.assertNotIn("PRIVATE", events.text)
+        self.assertIn("blocked", events.text)
+        self.assertNotIn("model request", events.text)
+        self.assertEqual(self.client.get("/api/activity/" + str(uuid4())).json(), [])
+
     def test_rag_returns_ranked_source_context(self):
         matches = get_retriever().search(
             "passport transit visa and entry documents", limit=2

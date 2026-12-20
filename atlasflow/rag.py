@@ -114,7 +114,9 @@ def get_retriever() -> LocalTravelRetriever:
 
 
 def retrieve_context(query: str, limit: int = 4) -> str:
+    from atlasflow.telemetry import log
     matches = get_retriever().search(query, limit=limit)
+    log("RAG retrieval", hits=len(matches), sources=[hit.source for hit in matches])
     if not matches:
         return "No local knowledge chunks matched this request."
 

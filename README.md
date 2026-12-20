@@ -9,9 +9,71 @@ the web through Tavily MCP, retrieve local travel guidance through RAG, and comb
 their evidence into a draft. The graph pauses for human approval before producing
 the final itinerary.
 
-## What makes this implementation different
+## Try AtlasFlow without credentials
 
-- New modular Python package rather than a collection of shared global functions.
+With a fresh checkout, leave ATLASFLOW_HOST_MODELS unset or set it to 0.
+Choose Demo, click a sample city, plan the trip, inspect the activity log,
+add a planning note and approve. This uses real local retrieval and LangGraph
+checkpoints with curated guides for Kyoto, Singapore, Manali and Lucknow.
+It makes no model calls. For generated trips select Groq or OpenAI and supply
+your own key, or choose Ollama on a server with the configured model installed.
+
+Choose Groq or OpenAI for the LLM key. Expand Search and tracing for
+Tavily and LangSmith. Each supplied key takes precedence for this request.
+Blank fields inherit private server defaults only when ATLASFLOW_HOST_MODELS=1.
+With no matching key use Demo or Ollama. Tavily is optional for cloud stay
+research. A visitor LangSmith key enables summary export to the AWS endpoint for atlasflow/local.
+Offline runs skip export. Clear all keys resets the fields. Switching provider
+clears the LLM field only. Disable capture of Authorization, X-Tavily-Key and
+X-LangSmith-Key in hosting infrastructure. No keys are written to browser storage.
+Groq failures can fall back to server-side Ollama without forwarding the key.
+Keep the same provider for revisions. Only enter a key on a trusted host.
+
+For public use serve over HTTPS, disable header/body capture at proxies and
+APM services, keep access logs free of Authorization, and use one worker for
+in-memory checkpoints. Do not deploy .env or enable ATLASFLOW_HOST_MODELS
+on public instances. Set that flag to 1 only for private use of server keys.
+Model availability and billing depend on the visitor's account.
+
+## Run diagnostics and evaluation
+
+Open **Planning activity** below the trip profile. Each planning, revision or approval
+operation has its own trace ID, wall time, model invocation count and event list.
+Specialist timings overlap. Token counts come from provider usage when available.
+Counts exclude SDK retries. Approval uses zero model calls and preserves the draft.
+A revision pauses the graph again. Checkpoints and caches are process-local, so
+use one worker and expect pending reviews to disappear on restart.
+
+The in-process MCP gateway permits only weather_snapshot and tavily_search.
+It limits each request to 15 seconds and caches up to 128 weather results for
+10 minutes. Search responses are never cached. A fallback badge indicates missing
+live evidence. Cloud requests have a 35-second read timeout and local requests
+allow 180 seconds. Selected transient errors trigger one retry.
+
+### Optional LangSmith export
+
+Local diagnostics work without an account. For hosted summaries set
+ATLASFLOW_LANGSMITH=1 and LANGSMITH_API_KEY in the ignored .env file and restart.
+Keep global LANGSMITH_TRACING disabled. The AtlasFlow project receives one summary
+per operation with timings, event names, status, token counts and a random ID.
+The exporter excludes trip text, tool payloads and generated plans. This is a
+summary trace with the measured operation start and end times.
+
+### Reproduce locally
+
+Run from the repository root with the virtual environment active.
+
+    python -m unittest discover -s tests
+    python evaluate_rag.py
+
+The offline benchmark uses six hand-written queries per document across four
+local travel guides. It ranks distinct sources by first matching chunk. Missing
+sources contribute zero to mean reciprocal rank. Baseline results were 18/24
+first, 23/24 in the first two, and MRR 0.868. This small regression set measures
+document retrieval only. It does not measure generated itinerary quality.
+
+## Architecture
+
 - Parallel specialist research through a fault-isolated research hub.
 - Keyless live weather MCP integration using Open-Meteo.
 - Optional Tavily MCP integration for current web research.
@@ -29,7 +91,7 @@ the final itinerary.
 4. Flight, stay, weather, budget, and knowledge agents run concurrently.
 5. The planner synthesizes the results and clearly labels estimates.
 6. Execution pauses at a human-review checkpoint.
-7. Approval or feedback resumes the same thread and generates the final plan.
+7. Feedback returns a revised draft for review. Approval returns exactly the reviewed text.
 
 ## Architecture
 
@@ -50,7 +112,8 @@ flowchart LR
     K --> P
     P --> R{Human review}
     R -->|approve| Z[Final plan]
-    R -->|feedback| Z
+    R -->|feedback| V[Revise draft]
+    V --> R
 ```
 
 ## RAG pipeline
@@ -82,7 +145,7 @@ travelers to official sources for requirements that can change.
 - Python 3.12
 - FastAPI and Uvicorn
 - LangGraph and LangChain
-- Groq with `openai/gpt-oss-120b`
+- OpenAI-compatible chat gateway for Groq, OpenAI and Ollama
 - Model Context Protocol and `langchain-mcp-adapters`
 - Open-Meteo weather and geocoding APIs
 - Dependency-free BM25 RAG implementation
@@ -100,11 +163,36 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Add your Groq key:
+### Model gateway
+
+Set LLM_PROVIDER in .env and restart. Environment variables take precedence.
+Auto selects Groq, OpenRouter, OpenAI, Anthropic, then local Ollama when no cloud key is set.
+Groq request failures switch to local Ollama when available. Offline research
+skips live weather and search. The model badge and /health show the selected route.
+For local use start Ollama, run `ollama pull llama3.2:3b` and set LLM_PROVIDER=ollama.
+Valid modes are auto, groq, openrouter, openai, anthropic and ollama. Auto prefers Groq,
+then OpenRouter, OpenAI, Anthropic, then local Ollama. Enter a provider key in the UI
+to override the private server key for that request. OpenRouter's `openrouter/free`
+route uses a free model selected by OpenRouter and may be rate limited.
+Visitors can type a model ID for the selected Groq, OpenAI, OpenRouter or Anthropic provider.
+The app validates its format and sends it only to that provider's fixed API endpoint.
+
+Tavily is optional. When present, the flight, train and stay specialists use
+web search snippets with source URLs. These are not an airline or railway
+booking feed and must not be presented as confirmed fares, timetables or seat
+availability. Open-Meteo weather and local knowledge retrieval need no key.
 
 ```env
-GROQ_API_KEY=your_key
+LLM_PROVIDER=auto
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+OLLAMA_MODEL=llama3.2:3b
+GROQ_API_KEY=
 GROQ_MODEL=openai/gpt-oss-120b
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=openrouter/free
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-haiku-5-5
 
 # Optional live web research
 TAVILY_API_KEY=
@@ -117,6 +205,17 @@ python app.py
 ```
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+### Public deployment
+
+The included `Dockerfile` and `render.yaml` configure a one-instance Render web
+service with HTTPS at the edge and no hosted model, Tavily or LangSmith keys.
+Visitors choose a cloud provider and supply their own key in the UI. They may
+use the keyless Demo mode without a model. A model key is sent to the selected
+provider for that request; Tavily and LangSmith remain optional. Do not add
+private keys to Render environment variables for a public bring-your-own-key
+service. The server uses in-memory review state, so a restart or free-instance
+spin-down loses pending review threads. Free Render instances sleep when idle.
 
 ## Verify the project
 
@@ -158,7 +257,7 @@ atlasflow/
 ├── agents.py             # Supervisor and concurrent specialist implementations
 ├── api.py                # FastAPI routes and health contract
 ├── config.py             # Typed environment configuration
-├── llm.py                # Deterministic Groq adapter
+├── llm.py                # Three-provider chat gateway
 ├── models.py             # Request, routing, and graph state schemas
 ├── rag.py                # Chunking, BM25 indexing, retrieval, source rendering
 ├── workflow.py           # LangGraph topology, interrupt, and resume logic
@@ -194,3 +293,63 @@ conditions with official providers before acting.
 
 MIT License. See [LICENSE](LICENSE).
 
+
+## Live responses and monitoring
+
+Windows, from the project directory with the existing virtual environment:
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    .\start-local.ps1
+
+For a fresh clone without the portable .local runtime, run
+.\.venv\Scripts\python.exe app.py and use Demo or a configured provider.
+Open http://127.0.0.1:8000. Run one worker for in-memory review and metrics.
+
+The UI sends POST /api/plans/stream and POST /api/plans/{thread_id}/review/stream.
+Read newline-delimited JSON activity, delta, reset, result and error events.
+Ignore blank heartbeat lines. Only render deltas as text. Replace the preview
+with the final result after successful completion. Disable proxy buffering.
+Structured local outlines and demo guides deliver activity and a complete draft.
+Use an Ollama revision to exercise local token streaming. Closing the browser
+does not guarantee cancellation of a running provider request.
+
+Planning activity shows trace IDs, timings and reported usage. The first text
+timer starts at the model request, excluding earlier research. The application
+logs contain event metadata only. Hosted LangSmith summaries are opt-in for
+private server mode. Visitor keys override private defaults. Offline runs skip export.
+
+GET /metrics exposes aggregate Prometheus counters and histograms. For optional
+monitoring start a local Prometheus binary with --config.file=monitoring/prometheus.yml
+and import monitoring/grafana.json in Grafana, selecting that Prometheus source.
+Keep the scrape endpoint internal on public deployments. Counters reset on restart.
+
+## LangSmith experiments and regression checks
+
+Use the current app at http://127.0.0.1:8000. Select Groq and enter the three
+keys in the masked fields. Ask for hotel research in Kyoto. Verify the activity
+log for Groq HTTP 200, successful MCP search and LangSmith submission. Verify
+the trace in AtlasFlow. A local fallback is not a successful cloud test.
+App traces include nested graph, specialist, LLM and tool spans. Trace metadata
+excludes requests, generated text and credentials. The separate evaluation
+command uploads synthetic questions, references, model outputs and scores.
+
+For private backend testing set GROQ_API_KEY, TAVILY_API_KEY, LANGSMITH_API_KEY,
+ATLASFLOW_HOST_MODELS=1 and ATLASFLOW_LANGSMITH=1 in the ignored .env. Restart
+FastAPI and repeat with blank UI fields. Never enable host keys on a public demo.
+
+Run from the repo with the virtual environment activated:
+
+    python evaluate_atlas.py --out logs/baseline.json
+    python evaluate_atlas.py --upload
+    python evaluate_atlas.py --judge --upload --out logs/quality-baseline.json
+    python evaluate_atlas.py --judge --upload --baseline logs/quality-baseline.json --out logs/candidate.json
+
+Use --model and --judge-model for Groq model IDs. Keep the judge and cases
+fixed for comparisons. The optional --calibrate-local command runs two simple
+control examples on Ollama. It is not an answer-quality benchmark.
+The first dataset has 24 source labels. The second has four synthetic travel
+requests. LLM scoring compares claims to retrieved guidance and weather only.
+Unsupported claims need review and are not necessarily false. A decline over
+0.02 on higher-is-better scores or an increase over 0.02 on unsupported or
+contradicted claim rates produces exit code 1. Use --tolerance to change this.
+Cloud runs consume account quotas. Reports are in ignored logs/.

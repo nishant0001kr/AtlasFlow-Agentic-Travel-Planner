@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: atlasflow-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ATLASFLOW_HOST_MODELS
+        value: "0"
+      - key: ATLASFLOW_LANGSMITH
+        value: "0"
