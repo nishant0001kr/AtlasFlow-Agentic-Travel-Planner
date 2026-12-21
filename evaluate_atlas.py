@@ -31,6 +31,16 @@ def retrieval(inputs):
     return {"sources": list(dict.fromkeys(h.source for h in hits))}
 
 
+def external_evidence(research):
+    """Give the judge tool evidence, excluding specialist LLM guidance."""
+    evidence = {k: str(v)[:3000] for k, v in research.items() if k in ("knowledge", "weather")}
+    for name in ("flight", "train", "stay"):
+        text = str(research.get(name, ""))
+        if text.startswith("Web search snippets"):
+            evidence[name + "_search"] = text.split("\nNon-live guidance:", 1)[0][:3000]
+    return evidence
+
+
 def rank_scores(outputs, reference_outputs):
     docs = outputs["sources"]
     source = reference_outputs["source"]
@@ -132,6 +142,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--upload", action="store_true")
     ap.add_argument("--judge", action="store_true")
+    ap.add_argument("--with-search", action="store_true", help="Include Tavily search evidence if a local key is set")
     ap.add_argument("--provider", choices=("groq", "anthropic"), default="groq")
     ap.add_argument("--judge-provider", choices=("groq", "anthropic"))
     ap.add_argument("--model")
@@ -155,9 +166,11 @@ def main():
         ap.error("Use a different path for the candidate report.")
     if args.judge:
         from atlasflow.workflow import create_plan
+        if args.with_search and not get_settings().tavily_api_key:
+            ap.error("--with-search needs TAVILY_API_KEY in the local .env")
         settings = replace(get_settings(), provider=args.provider,
                            **{args.provider + "_model": args.model},
-                           langsmith_api_key="", tavily_api_key="")
+                           langsmith_api_key="", tavily_api_key=get_settings().tavily_api_key if args.with_search else "")
         token = override.set(settings)
         try:
             for q in trip_pairs:
@@ -169,7 +182,7 @@ def main():
                         raise RuntimeError("Expected a cloud draft after five attempts. Check provider limits.")
                     print(f"Cloud draft unavailable; waiting before retry {attempt + 2}/5", flush=True)
                     sleep(65)
-                evidence = {k:v[:3000] for k,v in plan["research"].items() if k in ("knowledge","weather")}
+                evidence = external_evidence(plan["research"])
                 for attempt in range(5):
                     try:
                         grades, reason = judge(q, plan["draft"], evidence, args.judge_model, args.judge_provider)

@@ -14,6 +14,8 @@ the final itinerary.
 ## Features
 
 - LangGraph supervisor, parallel specialists, human review and revision.
+- Source-grounded planning instructions and a completeness check for itinerary
+  sections, day count and budget total before human review.
 - Streaming responses and a Planning activity timeline with agent, model and MCP timings.
 - Groq, OpenAI, OpenRouter and Anthropic cloud models, with a user-selected model ID.
 - Local Ollama support and Groq/Anthropic fallback to Ollama on a local machine.
@@ -351,6 +353,11 @@ appears as `MCP / weather`; Tavily search appears as `MCP / search`. LangSmith
 export appears in Planning activity when enabled. A local Ollama fallback is
 not a successful cloud test. Traces exclude requests, generated text and keys.
 The separate evaluation command uses synthetic questions and references.
+Its claim-support judge receives weather and local knowledge evidence. Add
+`--with-search` with a local `TAVILY_API_KEY` to include Tavily snippets from
+transport and stay research; generated specialist prose is excluded as evidence.
+An unsupported claim is not automatically false. The four-trip set is too small
+to establish overall answer accuracy.
 
 For private backend testing set GROQ_API_KEY, TAVILY_API_KEY, LANGSMITH_API_KEY,
 ATLASFLOW_HOST_MODELS=1 and ATLASFLOW_LANGSMITH=1 in the ignored .env. Restart
@@ -373,6 +380,7 @@ is not needed for this command.
     python evaluate_atlas.py --judge --upload --baseline logs/quality-baseline.json --out logs/candidate.json
     python evaluate_atlas.py --judge --provider anthropic --judge-provider anthropic --out logs/anthropic-quality.json
     python evaluate_atlas.py --judge --provider anthropic --judge-provider anthropic --upload --out logs/anthropic-upload.json
+    python evaluate_atlas.py --judge --provider anthropic --judge-provider anthropic --with-search --out logs/anthropic-search.json
 
 Use `--model` and `--judge-model` to select model IDs for those providers. Keep
 the judge and cases

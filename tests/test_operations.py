@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from atlasflow.mcp import client
-from atlasflow.workflow import create_plan, review_plan
+from atlasflow.workflow import _draft_issues, create_plan, review_plan
 
 
 def reply(content):
@@ -16,8 +16,29 @@ class ReviewTests(unittest.TestCase):
     @patch.dict("os.environ", {"ATLASFLOW_LANGSMITH": "0"})
     @patch("atlasflow.llm.get_llm")
     def test_review_cycle(self, model):
+        full_draft = """# Trip Summary
+Trip.
+## Transport Options
+Check operator.
+## Hotel Suggestions
+Check availability.
+## Weather and Packing
+No live forecast.
+## Day-by-Day Itinerary
+### Day 1
+Flexible plan.
+## Estimated Budget
+| Category | Estimate | Notes |
+|---|---:|---|
+| Transport | 100 | estimate |
+| Hotel | 100 | estimate |
+| Total | 200 | verify |
+## Travel Checklist
+Verify documents.
+## Final Recommendations
+Confirm bookings."""
         model.return_value.invoke.side_effect = [
-            reply('{"specialists":["budget"]}'), reply("estimate"), reply("draft"), reply("revision")
+            reply('{"specialists":["budget"]}'), reply("estimate"), reply(full_draft), reply("revision")
         ]
         draft = create_plan("Private trip request")
         self.assertEqual(draft["llm_calls"], 3)
@@ -34,6 +55,13 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(final["llm_calls"], 0)
         with self.assertRaises(ValueError):
             review_plan(thread, True, "")
+
+    def test_plan_completeness_detects_cut_off_budget(self):
+        draft = "# Trip Summary\nTrip\n## Estimated Budget\n## Est"
+        issues = _draft_issues(draft, {"duration": "3 days"})
+        self.assertIn("Missing section: Final Recommendations", issues)
+        self.assertIn("Estimated Budget needs a category table", issues)
+        self.assertIn("Include Day 1 through Day 3", issues)
 
     @patch.dict("os.environ", {"ATLASFLOW_LANGSMITH": "1", "LANGSMITH_API_KEY": "mock"})
     @patch("atlasflow.telemetry._publish")

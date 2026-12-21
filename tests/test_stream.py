@@ -15,8 +15,9 @@ class StreamTests(TestCase):
             read_stream(response, perf_counter())
         response.close.assert_called_once()
 
+    @patch("atlasflow.workflow._draft_issues", return_value=[])
     @patch("atlasflow.llm.requests.Session.post")
-    def test_stream_and_approval(self, post):
+    def test_stream_and_approval(self, post, _issues):
         headers = {"X-Provider":"openai", "Authorization":"Bearer dummy-key"}
         route = Mock(status_code=200)
         route.json.return_value = {"choices":[{"message":{"content":'{"allowed":true,"specialists":[]}'}}]}

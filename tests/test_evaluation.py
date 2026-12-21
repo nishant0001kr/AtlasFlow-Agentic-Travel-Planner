@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from atlasflow.workflow import create_plan
 from atlasflow.config import override, defaults
 from dataclasses import replace
-from evaluate_atlas import compare, judge, cloud_judge
+from evaluate_atlas import compare, judge, cloud_judge, external_evidence
 
 
 class EvaluationTests(TestCase):
@@ -31,6 +31,16 @@ class EvaluationTests(TestCase):
         candidate = dict(unsupported_rate=.2, faithfulness=.74, relevance=.91)
         self.assertEqual(set(compare(candidate, old, .02)), {"unsupported_rate","faithfulness"})
         self.assertFalse(compare(old, candidate, .02))
+
+    def test_external_evidence_excludes_model_guidance(self):
+        evidence = external_evidence({
+            "weather": "Open-Meteo for Kyoto",
+            "flight": "Web search snippets:\nhttps://example.com\nNon-live guidance:\nInvented fare",
+            "stay": "Non-live guidance:\nInvented hotel",
+        })
+        self.assertIn("flight_search", evidence)
+        self.assertNotIn("Invented fare", repr(evidence))
+        self.assertNotIn("stay_search", evidence)
 
     @patch("evaluate_atlas.Gateway")
     def test_judge_claim_denominator(self, gateway):

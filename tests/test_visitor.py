@@ -13,9 +13,10 @@ from atlasflow.config import defaults
 
 class Visitors(TestCase):
     @patch.dict("os.environ", {"ATLASFLOW_HOST_MODELS": "0", "ATLASFLOW_LANGSMITH": "1"})
+    @patch("atlasflow.workflow._draft_issues", return_value=[])
     @patch("atlasflow.telemetry._publish")
     @patch("atlasflow.llm.requests.Session.post")
-    def test_parallel_keys(self, post, publish):
+    def test_parallel_keys(self, post, publish, _issues):
         barrier = Barrier(2)
         keys = {"groq": uuid4().hex, "openai": uuid4().hex}
         def respond(url, **kwargs):
