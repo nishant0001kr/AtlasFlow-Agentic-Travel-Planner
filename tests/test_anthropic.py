@@ -45,6 +45,15 @@ class AnthropicTests(TestCase):
         self.assertNotIn("visitor-key", str(raised.exception))
 
     @patch("atlasflow.llm.requests.Session.post")
+    def test_anthropic_plan_has_room_to_finish(self, post):
+        post.return_value = Mock(status_code=200, **{
+            "json.return_value": {"content": [{"type": "text", "text": "complete plan"}], "usage": {}}
+        })
+        gateway = Gateway(replace(defaults(), provider="anthropic", anthropic_api_key="visitor-key"))
+        gateway._send([{"role": "user", "content": "Plan"}], json_mode=False)
+        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 8192)
+
+    @patch("atlasflow.llm.requests.Session.post")
     def test_stream_deltas_and_usage(self, post):
         packets = [
             {"type": "message_start", "message": {"usage": {"input_tokens": 8}}},

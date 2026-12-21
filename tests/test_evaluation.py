@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from atlasflow.workflow import create_plan
 from atlasflow.config import override, defaults
 from dataclasses import replace
-from evaluate_atlas import compare, judge, cloud_judge, external_evidence
+from evaluate_atlas import TRIPS_V2, compare, judge, cloud_judge, external_evidence
 
 
 class EvaluationTests(TestCase):
@@ -41,6 +41,19 @@ class EvaluationTests(TestCase):
         self.assertIn("flight_search", evidence)
         self.assertNotIn("Invented fare", repr(evidence))
         self.assertNotIn("stay_search", evidence)
+
+    def test_v2_cases_cover_constraints_without_changing_v1(self):
+        self.assertEqual(len(TRIPS_V2), 6)
+        self.assertTrue(all("from " in question and "total" in question.lower()
+                            for question in TRIPS_V2.values()))
+
+    @patch("evaluate_atlas.cloud_judge")
+    def test_v2_judge_uses_explicit_rubric(self, cloud):
+        cloud.return_value = json.dumps(dict(supported=1, unsupported=1, contradicted=0,
+                                             relevance=4, practicality=3, explanation="two examples"))
+        scores, _ = judge("Dates are flexible", "Draft", {}, "mock", rubric_version="v2")
+        self.assertEqual(scores["faithfulness"], .5)
+        self.assertIn("Do not penalize missing dates", cloud.call_args.args[0][0]["content"])
 
     @patch("evaluate_atlas.Gateway")
     def test_judge_claim_denominator(self, gateway):

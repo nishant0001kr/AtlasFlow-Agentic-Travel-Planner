@@ -386,9 +386,21 @@ Use `--model` and `--judge-model` to select model IDs for those providers. Keep
 the judge and cases
 fixed for comparisons. The optional --calibrate-local command runs two simple
 control examples on Ollama. It is not an answer-quality benchmark.
-The first dataset has 24 source labels. The second has four synthetic travel
-requests. LLM scoring compares claims to retrieved guidance and weather only.
+The retrieval dataset has 24 source labels. The v1 trip dataset has four
+synthetic travel requests. LLM scoring compares claims to supplied evidence.
 Unsupported claims need review and are not necessarily false. A decline over
 0.02 on higher-is-better scores or an increase over 0.02 on unsupported or
 contradicted claim rates produces exit code 1. Use --tolerance to change this.
 Cloud runs consume account quotas. Reports are in ignored logs/.
+
+For a stronger evaluation, use `--suite v2`. It creates a separate six-case
+`AtlasFlow-Trips-v2` dataset covering explicit origins, shared budgets,
+international and domestic trips, accessibility, family travel and an infeasible
+budget. The v2 rubric scores only stated requirements, checks budget feasibility
+and distinguishes unsupported claims from contradictions. It also records a
+deterministic `complete` score for required sections, days and budget table.
+Compare Haiku and Sonnet on the same code version, v2 suite, search setting and
+Haiku judge; do not compare v2 scores directly with the four-case v1 results.
+
+    python evaluate_atlas.py --judge --suite v2 --provider anthropic --model claude-haiku-5-5 --judge-provider anthropic --judge-model claude-haiku-5-5 --out logs/haiku-v2.json
+    python evaluate_atlas.py --judge --suite v2 --provider anthropic --model claude-sonnet-5-5 --judge-provider anthropic --judge-model claude-haiku-5-5 --baseline logs/haiku-v2.json --out logs/sonnet-v2.json

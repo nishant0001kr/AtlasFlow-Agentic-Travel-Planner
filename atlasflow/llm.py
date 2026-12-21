@@ -211,7 +211,7 @@ class Gateway:
             system += "\nReturn only one valid JSON object with no surrounding text."
         turns = [{"role": item["role"], "content": item["content"]}
                  for item in messages if item["role"] in ("user", "assistant")]
-        body = {"model": self.model, "max_tokens": max_tokens or (1024 if json_mode else 4096),
+        body = {"model": self.model, "max_tokens": max_tokens or (1024 if json_mode else 8192),
                 "messages": turns, "stream": bool(sink.get() and stage.get() in {"planner", "finalizer"} and not json_mode)}
         if system:
             body["system"] = system

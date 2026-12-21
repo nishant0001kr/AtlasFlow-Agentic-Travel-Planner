@@ -173,7 +173,8 @@ to verify live fares, schedules, entry requirements, and weather warnings.
 Clearly distinguish current weather observations, web search snippets, and
 non-live estimates throughout. This is a draft
 that will be reviewed by a human.
-Keep the plan concise enough to complete every required section and budget total.
+Keep the plan under about 1,400 words so every required section and the budget
+total fit. Prefer short, useful bullets over filler.
 """
     if offline() or get_settings().provider == "demo":
         from atlasflow.offline import local_ideas
